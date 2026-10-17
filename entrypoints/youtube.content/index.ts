@@ -627,53 +627,62 @@ export default defineContentScript({
       if (removeSubsVal) handleSubscriptionsRedirect();
     }
 
-    // YouTube navigates as a SPA without full page reloads, so storage-driven
-    // redirects and DOM-based limits only fire on the first load unless we
-    // re-run them after each in-app navigation. yt-navigate-finish is the
-    // event YouTube dispatches when an SPA navigation completes.
-    document.addEventListener('yt-navigate-finish', () => {
-      applySettings();
-      runRedirects();
-    });
+    // After the extension is reloaded or updated, this script keeps running
+    // in already-open tabs with an invalidated context: every storage call
+    // then throws "Extension context invalidated" and surfaces as an
+    // unhandled rejection. Guard every storage entry point through here.
+    async function guarded(fn: () => Promise<void>): Promise<void> {
+      if (!ctx.isValid) return;
+      try {
+        await fn();
+      } catch (err) {
+        // Swallow errors from an invalidated context; surface real ones.
+        if (ctx.isValid) console.error('Eklipse:', err);
+      }
+    }
 
-    hideHomeFeed.watch(() => applySettings());
-    hideComments.watch(() => applySettings());
-    disableShorts.watch(() => applySettings());
-    playShortsInNativePlayer.watch(() => applySettings());
-    disableThumbnailAutoplay.watch(() => applySettings());
-    hideRelatedSidebar.watch(() => applySettings());
-    redirectChannelToVideos.watch(() => applySettings());
-    removeSubscriptions.watch(() => applySettings());
-    hideEndScreenCards.watch(() => applySettings());
-    hideCreatorElements.watch(() => applySettings());
-    hideAISummary.watch(() => applySettings());
-    homeFeedLimit.watch(() => applySettings());
-    hideMixes.watch(() => applySettings());
-    hideRecommendedCategories.watch(() => applySettings());
-    hideMembersOnly.watch(() => applySettings());
-    hideLikeDislike.watch(() => applySettings());
-    hideSubscribeButton.watch(() => applySettings());
-    hideShareButton.watch(() => applySettings());
-    hideDownloadButton.watch(() => applySettings());
-    hideClipButton.watch(() => applySettings());
-    hideSaveButton.watch(() => applySettings());
-    hideThanksButton.watch(() => applySettings());
-    hideMembershipButton.watch(() => applySettings());
-    hideInfoCards.watch(() => applySettings());
-    hideDescription.watch(() => applySettings());
+    // Re-apply settings and redirects after SPA navigations and on storage
+    // changes. yt-navigate-finish is the event YouTube dispatches when an
+    // in-app navigation completes; without it these only fire on first load.
+    function refresh() {
+      void guarded(applySettings);
+      void guarded(runRedirects);
+    }
 
-    await applySettings();
+    document.addEventListener('yt-navigate-finish', refresh);
 
-    await runRedirects();
+    for (const item of [
+      hideHomeFeed,
+      hideComments,
+      disableShorts,
+      playShortsInNativePlayer,
+      disableThumbnailAutoplay,
+      hideRelatedSidebar,
+      redirectChannelToVideos,
+      removeSubscriptions,
+      hideEndScreenCards,
+      hideCreatorElements,
+      hideAISummary,
+      homeFeedLimit,
+      hideMixes,
+      hideRecommendedCategories,
+      hideMembersOnly,
+      hideLikeDislike,
+      hideSubscribeButton,
+      hideShareButton,
+      hideDownloadButton,
+      hideClipButton,
+      hideSaveButton,
+      hideThanksButton,
+      hideMembershipButton,
+      hideInfoCards,
+      hideDescription,
+    ]) {
+      item.watch(() => refresh());
+    }
 
-    disableShorts.watch(() => runRedirects());
-    playShortsInNativePlayer.watch(() => runRedirects());
+    await guarded(applySettings);
 
-    redirectChannelToVideos.watch((value) => {
-      if (value) handleChannelRedirect();
-    });
-    removeSubscriptions.watch((value) => {
-      if (value) handleSubscriptionsRedirect();
-    });
+    await guarded(runRedirects);
   },
 });

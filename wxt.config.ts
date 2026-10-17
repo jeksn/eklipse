@@ -21,6 +21,15 @@ export default defineConfig({
     host_permissions: ['*://*.youtube.com/*'],
     action: {
       default_title: 'Eklipse',
+      // Chrome shows a generic placeholder icon in the toolbar without this —
+      // the top-level "icons" key only covers chrome://extensions and the store.
+      default_icon: {
+        16: 'icon/16.png',
+        32: 'icon/32.png',
+        48: 'icon/48.png',
+        96: 'icon/96.png',
+        128: 'icon/128.png',
+      },
     },
     // Icons are generated per-size from public/icon/ by WXT.
     ...(browser === 'firefox' && {

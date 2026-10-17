@@ -2,7 +2,7 @@
   "name": "eklipse",
   "description": "Hide YouTube home feed, comments, shorts, and disable thumbnail autoplay",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "wxt",
@@ -15,7 +15,6 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
-    "@radix-ui/react-select": "^2.2.2",
     "@radix-ui/react-switch": "^1.2.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

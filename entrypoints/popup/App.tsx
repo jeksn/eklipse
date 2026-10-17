@@ -1,13 +1,6 @@
 import { useState, useEffect } from 'react';
 import { featureGroups, type FeatureToggle, type FeatureGroup, type NumericFeatureToggle, type FeatureSubgroup } from '@/utils/storage';
 import { Switch } from '@/components/ui/switch';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import './App.css';
 
 type TabKey = 'home' | 'shorts' | 'ai' | 'global' | 'video' | 'settings';
@@ -83,19 +76,19 @@ function NumericSelect({ feature }: { feature: NumericFeatureToggle }) {
   return (
     <div className="toggle-row">
       <span className="toggle-label">{feature.label}</span>
-      <Select value={value.toString()} onValueChange={handleChange} disabled={loading}>
-        <SelectTrigger className="w-24">
-          <SelectValue placeholder="Select" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="0">Unlimited</SelectItem>
-          {feature.options.filter(o => o > 0).map((opt) => (
-            <SelectItem key={opt} value={opt.toString()}>
-              {opt}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <select
+        className="native-select w-24"
+        value={value.toString()}
+        disabled={loading}
+        onChange={(e) => handleChange(e.target.value)}
+      >
+        <option value="0">Unlimited</option>
+        {feature.options.filter((o) => o > 0).map((opt) => (
+          <option key={opt} value={opt.toString()}>
+            {opt}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -182,18 +175,17 @@ function App() {
       </header>
 
       <div className="tab-selector">
-        <Select value={activeTab} onValueChange={(v: string) => setActiveTab(v as TabKey)}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Select a tab" />
-          </SelectTrigger>
-          <SelectContent>
-            {tabs.map((tab) => (
-              <SelectItem key={tab.key} value={tab.key}>
-                {tab.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <select
+          className="native-select w-full"
+          value={activeTab}
+          onChange={(e) => setActiveTab(e.target.value as TabKey)}
+        >
+          {tabs.map((tab) => (
+            <option key={tab.key} value={tab.key}>
+              {tab.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="tab-content">

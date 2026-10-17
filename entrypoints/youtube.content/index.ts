@@ -390,32 +390,88 @@ export default defineContentScript({
     }
 
     async function applySettings() {
+      // Read all values in parallel — applySettings runs on every SPA
+      // navigation and setting change, and sequential awaits add up.
+      const [
+        hideHomeFeedVal,
+        hideCommentsVal,
+        disableShortsVal,
+        playShortsInNativePlayerVal,
+        disableThumbnailAutoplayVal,
+        hideRelatedSidebarVal,
+        redirectChannelToVideosVal,
+        removeSubscriptionsVal,
+        hideEndScreenCardsVal,
+        hideCreatorElementsVal,
+        hideAISummaryVal,
+        homeFeedLimitVal,
+        hideMixesVal,
+        hideRecommendedCategoriesVal,
+        hideMembersOnlyVal,
+        hideLikeDislikeVal,
+        hideSubscribeButtonVal,
+        hideShareButtonVal,
+        hideDownloadButtonVal,
+        hideClipButtonVal,
+        hideSaveButtonVal,
+        hideThanksButtonVal,
+        hideMembershipButtonVal,
+        hideInfoCardsVal,
+        hideDescriptionVal,
+      ] = await Promise.all([
+        hideHomeFeed.getValue(),
+        hideComments.getValue(),
+        disableShorts.getValue(),
+        playShortsInNativePlayer.getValue(),
+        disableThumbnailAutoplay.getValue(),
+        hideRelatedSidebar.getValue(),
+        redirectChannelToVideos.getValue(),
+        removeSubscriptions.getValue(),
+        hideEndScreenCards.getValue(),
+        hideCreatorElements.getValue(),
+        hideAISummary.getValue(),
+        homeFeedLimit.getValue(),
+        hideMixes.getValue(),
+        hideRecommendedCategories.getValue(),
+        hideMembersOnly.getValue(),
+        hideLikeDislike.getValue(),
+        hideSubscribeButton.getValue(),
+        hideShareButton.getValue(),
+        hideDownloadButton.getValue(),
+        hideClipButton.getValue(),
+        hideSaveButton.getValue(),
+        hideThanksButton.getValue(),
+        hideMembershipButton.getValue(),
+        hideInfoCards.getValue(),
+        hideDescription.getValue(),
+      ]);
+
       const settings = {
-        hideHomeFeed: await hideHomeFeed.getValue(),
-        hideComments: await hideComments.getValue(),
-        disableShorts: await disableShorts.getValue(),
-        playShortsInNativePlayer: await playShortsInNativePlayer.getValue(),
-        disableThumbnailAutoplay: await disableThumbnailAutoplay.getValue(),
-        hideRelatedSidebar: await hideRelatedSidebar.getValue(),
-        redirectChannelToVideos: await redirectChannelToVideos.getValue(),
-        removeSubscriptions: await removeSubscriptions.getValue(),
-        hideEndScreenCards: await hideEndScreenCards.getValue(),
-        hideCreatorElements: await hideCreatorElements.getValue(),
-        hideAISummary: await hideAISummary.getValue(),
-        homeFeedLimit: await homeFeedLimit.getValue(),
-        hideMixes: await hideMixes.getValue(),
-        hideRecommendedCategories: await hideRecommendedCategories.getValue(),
-        hideMembersOnly: await hideMembersOnly.getValue(),
-        hideLikeDislike: await hideLikeDislike.getValue(),
-        hideSubscribeButton: await hideSubscribeButton.getValue(),
-        hideShareButton: await hideShareButton.getValue(),
-        hideDownloadButton: await hideDownloadButton.getValue(),
-        hideClipButton: await hideClipButton.getValue(),
-        hideSaveButton: await hideSaveButton.getValue(),
-        hideThanksButton: await hideThanksButton.getValue(),
-        hideMembershipButton: await hideMembershipButton.getValue(),
-        hideInfoCards: await hideInfoCards.getValue(),
-        hideDescription: await hideDescription.getValue(),
+        hideHomeFeed: hideHomeFeedVal,
+        hideComments: hideCommentsVal,
+        disableShorts: disableShortsVal,
+        playShortsInNativePlayer: playShortsInNativePlayerVal,
+        disableThumbnailAutoplay: disableThumbnailAutoplayVal,
+        hideRelatedSidebar: hideRelatedSidebarVal,
+        redirectChannelToVideos: redirectChannelToVideosVal,
+        removeSubscriptions: removeSubscriptionsVal,
+        hideEndScreenCards: hideEndScreenCardsVal,
+        hideCreatorElements: hideCreatorElementsVal,
+        hideAISummary: hideAISummaryVal,
+        homeFeedLimit: homeFeedLimitVal,
+        hideMixes: hideMixesVal,
+        hideRecommendedCategories: hideRecommendedCategoriesVal,
+        hideMembersOnly: hideMembersOnlyVal,
+        hideLikeDislike: hideLikeDislikeVal,
+        hideSubscribeButton: hideSubscribeButtonVal,
+        hideShareButton: hideShareButtonVal,
+        hideDownloadButton: hideDownloadButtonVal,
+        hideClipButton: hideClipButtonVal,
+        hideSaveButton: hideSaveButtonVal,
+        hideThanksButton: hideThanksButtonVal,
+        hideMembershipButton: hideMembershipButtonVal,
+        hideInfoCards: hideInfoCardsVal,
+        hideDescription: hideDescriptionVal,
       };
 
       styleEl.textContent = buildCSS(settings);
@@ -423,6 +479,8 @@ export default defineContentScript({
       // Apply home feed limit via DOM removal
       if (settings.homeFeedLimit > 0) {
         applyHomeFeedLimit(settings.homeFeedLimit);
+      } else {
+        stopHomeFeedLimitObserver();
       }
 
       window.postMessage(
@@ -461,27 +519,46 @@ export default defineContentScript({
     }
 
     function setupHomeFeedLimitObserver(limit: number) {
-      if (homeFeedLimitObserver) return;
+      // The rich grid element is recreated on SPA navigation, so always
+      // detach any previous observer before attaching to the current grid.
+      // Without this, the observer stays bound to a detached grid and the
+      // limit silently stops working after navigating away from home and back.
+      stopHomeFeedLimitObserver();
+
+      const attach = (grid: Element) => {
+        const observer = new MutationObserver((mutations) => {
+          const hasNewItems = mutations.some((m) =>
+            Array.from(m.addedNodes).some(
+              (node) => node instanceof HTMLElement && node.tagName === 'YTD-RICH-ITEM-RENDERER'
+            )
+          );
+          if (hasNewItems) removeExcessHomeFeedItems(limit);
+        });
+        observer.observe(grid, { childList: true });
+        homeFeedLimitObserver = observer;
+      };
 
       const grid = document.querySelector('ytd-browse[page-subtype="home"] ytd-rich-grid-renderer');
-      if (!grid) return;
+      if (grid) {
+        attach(grid);
+        return;
+      }
 
-      homeFeedLimitObserver = new MutationObserver((mutations) => {
-        // Check if new items were added
-        const hasNewItems = mutations.some(m =>
-          Array.from(m.addedNodes).some(node =>
-            node instanceof HTMLElement && node.tagName === 'YTD-RICH-ITEM-RENDERER'
-          )
-        );
-
-        if (hasNewItems) {
-          removeExcessHomeFeedItems(limit);
+      // Grid not present yet (e.g. we're navigating back to home and the
+      // grid hasn't been inserted). Watch the document for it to appear,
+      // then attach the item observer.
+      const waiting = new MutationObserver((_m, obs) => {
+        const g = document.querySelector('ytd-browse[page-subtype="home"] ytd-rich-grid-renderer');
+        if (g) {
+          obs.disconnect();
+          attach(g);
         }
       });
-
-      homeFeedLimitObserver.observe(grid, {
-        childList: true,
-      });
+      homeFeedLimitObserver = waiting;
+      // Observe documentElement, not document.body: this runs at
+      // document_start where body does not exist yet, and observing null
+      // throws — which would abort the rest of main() including redirects.
+      waiting.observe(document.documentElement, { childList: true, subtree: true });
     }
 
     function stopHomeFeedLimitObserver() {
@@ -530,33 +607,34 @@ export default defineContentScript({
       }
     }
 
-    // Track URL changes for SPA navigation — redirect away from /shorts if disableShorts is on
-    let lastUrl = location.href;
-    let shortsIntervalId: ReturnType<typeof setInterval> | null = null;
+    // Re-evaluate redirects based on the current URL and active settings.
+    // disableShorts takes precedence over playShortsInNativePlayer.
+    async function runRedirects() {
+      const [disableShortsVal, playShortsInNativePlayerVal, redirectChannelVal, removeSubsVal] =
+        await Promise.all([
+          disableShorts.getValue(),
+          playShortsInNativePlayer.getValue(),
+          redirectChannelToVideos.getValue(),
+          removeSubscriptions.getValue(),
+        ]);
 
-    function startShortsInterval() {
-      if (shortsIntervalId !== null) return; // already running
-      shortsIntervalId = setInterval(checkUrlChange, 500);
-    }
-
-    function stopShortsInterval() {
-      if (shortsIntervalId !== null) {
-        clearInterval(shortsIntervalId);
-        shortsIntervalId = null;
+      if (disableShortsVal) {
+        handleDisableShortsRedirect();
+      } else if (playShortsInNativePlayerVal) {
+        handleShortsToNativePlayer();
       }
+      if (redirectChannelVal) handleChannelRedirect();
+      if (removeSubsVal) handleSubscriptionsRedirect();
     }
 
-    async function checkUrlChange() {
-      const currentUrl = location.href;
-      if (currentUrl !== lastUrl) {
-        lastUrl = currentUrl;
-        const url = new URL(currentUrl);
-        const shortsMatch = url.pathname.match(/^\/shorts\/(.+)$/);
-        if (shortsMatch && await disableShorts.getValue()) {
-          window.location.replace('https://www.youtube.com/');
-        }
-      }
-    }
+    // YouTube navigates as a SPA without full page reloads, so storage-driven
+    // redirects and DOM-based limits only fire on the first load unless we
+    // re-run them after each in-app navigation. yt-navigate-finish is the
+    // event YouTube dispatches when an SPA navigation completes.
+    document.addEventListener('yt-navigate-finish', () => {
+      applySettings();
+      runRedirects();
+    });
 
     hideHomeFeed.watch(() => applySettings());
     hideComments.watch(() => applySettings());
@@ -583,45 +661,17 @@ export default defineContentScript({
     hideMembershipButton.watch(() => applySettings());
     hideInfoCards.watch(() => applySettings());
     hideDescription.watch(() => applySettings());
-    homeFeedLimit.watch((value: number) => {
-      applySettings();
-      if (value > 0) {
-        applyHomeFeedLimit(value);
-      } else {
-        stopHomeFeedLimitObserver();
-      }
-    });
 
     await applySettings();
 
-    if (await disableShorts.getValue()) {
-      handleDisableShortsRedirect();
-      startShortsInterval();
-    } else if (await playShortsInNativePlayer.getValue()) {
-      handleShortsToNativePlayer();
-    }
-    disableShorts.watch((value: boolean) => {
-      if (value) {
-        handleDisableShortsRedirect();
-        startShortsInterval();
-      } else {
-        stopShortsInterval();
-      }
-    });
-    playShortsInNativePlayer.watch(async (value: boolean) => {
-      if (value && !(await disableShorts.getValue())) handleShortsToNativePlayer();
-    });
+    await runRedirects();
 
-    if (await redirectChannelToVideos.getValue()) {
-      handleChannelRedirect();
-    }
+    disableShorts.watch(() => runRedirects());
+    playShortsInNativePlayer.watch(() => runRedirects());
+
     redirectChannelToVideos.watch((value) => {
       if (value) handleChannelRedirect();
     });
-
-    if (await removeSubscriptions.getValue()) {
-      handleSubscriptionsRedirect();
-    }
     removeSubscriptions.watch((value) => {
       if (value) handleSubscriptionsRedirect();
     });

@@ -1,0 +1,5 @@
+# Allow esbuild's install script to run (fetches the platform binary).
+# spawn-sync is esbuild's fallback helper. Both are required by WXT/Vite.
+allowBuilds:
+  esbuild: true
+  spawn-sync: true

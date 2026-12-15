@@ -3,6 +3,7 @@
   "description": "Hide YouTube home feed, comments, shorts, and disable thumbnail autoplay",
   "private": true,
   "version": "0.4.0",
+  "packageManager": "pnpm@12.29.0",
   "type": "module",
   "scripts": {
     "dev": "wxt",

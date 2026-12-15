@@ -13,9 +13,11 @@ export default defineContentScript({
       }
     });
 
+    const THUMBNAIL_SELECTOR = 'ytd-thumbnail, yt-thumbnail-view-model';
+
     const originalPlay = HTMLVideoElement.prototype.play;
     HTMLVideoElement.prototype.play = function () {
-      if (autoplayEnabled && this.closest('ytd-thumbnail')) {
+      if (autoplayEnabled && this.closest(THUMBNAIL_SELECTOR)) {
         return Promise.resolve() as Promise<void>;
       }
       return originalPlay.call(this) as Promise<void>;
@@ -37,7 +39,7 @@ export default defineContentScript({
       'mouseover',
       function (event: Event) {
         if (!autoplayEnabled) return;
-        const target = (event.target as Element)?.closest('ytd-thumbnail');
+        const target = (event.target as Element)?.closest(THUMBNAIL_SELECTOR);
         if (target) {
           event.stopPropagation();
         }

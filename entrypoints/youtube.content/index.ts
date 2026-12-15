@@ -10,6 +10,8 @@ import {
   hideEndScreenCards,
   hideCreatorElements,
   hideAISummary,
+  hideAIQuestions,
+  hideAISearch,
   homeFeedLimit,
   hideMixes,
   hideRecommendedCategories,
@@ -47,6 +49,8 @@ export default defineContentScript({
       hideEndScreenCards: boolean;
       hideCreatorElements: boolean;
       hideAISummary: boolean;
+      hideAIQuestions: boolean;
+      hideAISearch: boolean;
       homeFeedLimit: number;
       hideMixes: boolean;
       hideRecommendedCategories: boolean;
@@ -116,6 +120,10 @@ export default defineContentScript({
           /* Modern grid-based shelves (2024+ search results) */
           grid-shelf-view-model:has(a[href^="/shorts/"]),
           ytd-rich-grid-group:has(a[href^="/shorts/"]),
+          /* 2025+ lockup view models (home, search, watch-next sidebar) */
+          yt-lockup-view-model:has(a[href^="/shorts/"]),
+          yt-shorts-lockup-view-model,
+          yt-guide-entry-renderer:has(a[href="/shorts"]),
           /* Individual Shorts videos — matched by href, not title, to avoid
              false positives on normal videos about "shorts" */
           ytd-video-renderer:has(a[href^="/shorts/"]),
@@ -144,7 +152,11 @@ export default defineContentScript({
           ytd-thumbnail video,
           ytd-thumbnail iframe,
           ytd-thumbnail ytd-thumbnail-overlay-hover-renderer,
-          ytd-thumbnail #mouseover-overlay {
+          ytd-thumbnail #mouseover-overlay,
+          yt-thumbnail-view-model video,
+          yt-thumbnail-view-model iframe,
+          yt-thumbnail-view-model ytd-thumbnail-overlay-hover-renderer,
+          yt-thumbnail-view-model #mouseover-overlay {
             display: none !important;
           }
         `);
@@ -173,8 +185,10 @@ export default defineContentScript({
           a[href="/feed/subscriptions"],
           ytd-guide-entry-renderer a[href="/feed/subscriptions"],
           ytd-mini-guide-entry-renderer a[href="/feed/subscriptions"],
+          yt-guide-entry-renderer a[href="/feed/subscriptions"],
           ytd-guide-entry-renderer:has(a[href="/feed/subscriptions"]),
-          ytd-mini-guide-entry-renderer:has(a[href="/feed/subscriptions"]) {
+          ytd-mini-guide-entry-renderer:has(a[href="/feed/subscriptions"]),
+          yt-guide-entry-renderer:has(a[href="/feed/subscriptions"]) {
             display: none !important;
           }
         `);
@@ -198,8 +212,94 @@ export default defineContentScript({
       }
 
       if (settings.hideAISummary) {
+        // Covers the inline/structured description summary ("#video-summary") as
+        // well as the standalone summary view model used in search and newer
+        // watch-page layouts.
         rules.push(`
-          #video-summary {
+          #video-summary,
+          video-summary-content-view-model,
+          ytd-expandable-metadata-renderer:has(video-summary-content-view-model) {
+            display: none !important;
+          }
+        `);
+      }
+
+      if (settings.hideAIQuestions) {
+        // YouTube's AI Q&A feature is internally named "YouChat" / "Ask" and
+        // appears in several places:
+        //   - an "Ask" button in the watch action row or fixed side menu
+        //   - a "Questions about this video" section in the description
+        //   - the PAyouchat / engagement-panel-youchat side panel
+        //   - AI companion elements injected around the watch page
+        // The Ask button label is localised, so match common translations and
+        // use case-insensitive substring matches within action containers only.
+        const askLabels = `
+          [aria-label*="Ask" i],
+          [aria-label*="Fråga" i],
+          [aria-label*="Fragen" i],
+          [aria-label*="Frage" i],
+          [aria-label*="Pregunta" i],
+          [aria-label*="Preguntar" i],
+          [aria-label*="Demander" i],
+          [aria-label*="Chiedi" i],
+          [aria-label*="Vraag" i],
+          [aria-label*="Pergunt" i],
+          [aria-label*="Spørg" i],
+          [aria-label*="Spør" i],
+          [aria-label*="Kysy" i],
+          [aria-label*="Zapytaj" i],
+          [aria-label*="Спросить" i],
+          [aria-label*="Вопрос" i],
+          [aria-label*="質問" i],
+          [aria-label*="提问" i],
+          [aria-label*="询问" i],
+          [aria-label*="질문" i],
+          [aria-label*="Tanya" i],
+          [aria-label*="Hỏi" i],
+          [aria-label*="ถาม" i],
+          [aria-label*="Ptej" i],
+          [aria-label*="Întreabă" i],
+          [aria-label*="שאל" i],
+          [aria-label*="اسأل" i]
+        `;
+        rules.push(`
+          yt-video-description-youchat-section-view-model,
+          yt-ai-companion-attachment-view-model,
+          ytd-ai-companion-shelf-view-model,
+          ytd-ai-companion-video-segment-description-view-model,
+          yt-gen-ai-feedback-form-view-model,
+          ytd-engagement-panel-section-list-renderer[target-id="PAyouchat"],
+          ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-youchat"],
+          ytm-engagement-panel-section-list-renderer[target-id="PAyouchat"],
+          ytm-engagement-panel-section-list-renderer[target-id="engagement-panel-youchat"],
+          ytd-section-list-renderer[panel-target-id="engagement-panel-youchat"],
+          ytd-engagement-panel-section-list-renderer[target-id="PAai_companion"],
+          #flexible-item-buttons :is(yt-button-view-model, ytd-button-renderer, button-view-model, yt-button-shape):has(button:is(${askLabels})),
+          #top-level-buttons-computed :is(yt-button-view-model, ytd-button-renderer, button-view-model, yt-button-shape):has(button:is(${askLabels})),
+          #fixed-side-menu :is(yt-button-view-model, ytd-button-renderer, button-view-model, yt-button-shape):has(button:is(${askLabels})),
+          #flexible-item-buttons button:is(${askLabels}),
+          #top-level-buttons-computed button:is(${askLabels}),
+          #fixed-side-menu button:is(${askLabels}) {
+            display: none !important;
+          }
+        `);
+      }
+
+      if (settings.hideAISearch) {
+        // AI Mode / Ask YouTube button in the masthead search box, plus AI
+        // search suggestions and response surfaces.
+        rules.push(`
+          yt-searchbox .ytSearchboxComponentActionsButton[client-ve-type="307188"],
+          yt-searchbox .ytSearchboxComponentActionsButton:has([aria-label*="Ask" i]),
+          yt-searchbox .ytSearchboxComponentActionsButton:has([aria-label*="AI Mode" i]),
+          yt-searchbox .ytSearchboxComponentActionsButton:has([aria-label*="AI-läge" i]),
+          yt-searchbox .ytSearchboxComponentActionsButton:has([aria-label*="Fråga" i]),
+          yt-searchbox .ytSearchboxComponentAiSuggestionsContainer,
+          yt-searchbox .ytSearchboxComponentAiSuggestionChipsContainer,
+          yt-ai-search-ghost-card-view-model,
+          yt-ai-search-input-view-model,
+          yt-ai-search-result-section-renderer,
+          ytd-ai-response-box-view-model {
             display: none !important;
           }
         `);
@@ -224,7 +324,9 @@ export default defineContentScript({
           ytd-browse[page-subtype="home"] ytd-rich-item-renderer:has(a[href*="list=WL"]),
           ytd-browse[page-subtype="home"] ytd-rich-item-renderer:has(ytd-thumbnail-overlay-side-panel-renderer),
           ytd-browse[page-subtype="home"] ytd-compact-video-renderer:has(a[href*="list=RD"]),
-          ytd-browse[page-subtype="home"] ytd-compact-video-renderer:has(a[href*="list=WL"]) {
+          ytd-browse[page-subtype="home"] ytd-compact-video-renderer:has(a[href*="list=WL"]),
+          ytd-browse[page-subtype="home"] yt-lockup-view-model:has(a[href*="list=RD"]),
+          ytd-browse[page-subtype="home"] yt-lockup-view-model:has(a[href*="list=WL"]) {
             display: none !important;
           }
         `);
@@ -256,7 +358,8 @@ export default defineContentScript({
           ytd-compact-video-renderer:has(.badge-style-type-members-only),
           ytd-grid-video-renderer:has(.badge-style-type-members-only),
           ytd-video-renderer:has(.badge-style-type-members-only),
-          ytd-rich-grid-media:has(.badge-style-type-members-only) {
+          ytd-rich-grid-media:has(.badge-style-type-members-only),
+          yt-lockup-view-model:has(.badge-style-type-members-only) {
             display: none !important;
           }
         `);
@@ -266,9 +369,11 @@ export default defineContentScript({
         rules.push(`
           ytd-watch-flexy #description,
           ytd-watch-flexy ytd-text-inline-expander,
+          ytd-watch-flexy #description-inline-expander,
           ytd-watch-flexy #structured-description,
           ytd-watch-flexy ytd-video-description-header-renderer,
-          ytd-watch-flexy #bottom-row {
+          ytd-watch-flexy #bottom-row,
+          ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-structured-description"] {
             display: none !important;
           }
         `);
@@ -404,6 +509,8 @@ export default defineContentScript({
         hideEndScreenCardsVal,
         hideCreatorElementsVal,
         hideAISummaryVal,
+        hideAIQuestionsVal,
+        hideAISearchVal,
         homeFeedLimitVal,
         hideMixesVal,
         hideRecommendedCategoriesVal,
@@ -430,6 +537,8 @@ export default defineContentScript({
         hideEndScreenCards.getValue(),
         hideCreatorElements.getValue(),
         hideAISummary.getValue(),
+        hideAIQuestions.getValue(),
+        hideAISearch.getValue(),
         homeFeedLimit.getValue(),
         hideMixes.getValue(),
         hideRecommendedCategories.getValue(),
@@ -458,6 +567,8 @@ export default defineContentScript({
         hideEndScreenCards: hideEndScreenCardsVal,
         hideCreatorElements: hideCreatorElementsVal,
         hideAISummary: hideAISummaryVal,
+        hideAIQuestions: hideAIQuestionsVal,
+        hideAISearch: hideAISearchVal,
         homeFeedLimit: homeFeedLimitVal,
         hideMixes: hideMixesVal,
         hideRecommendedCategories: hideRecommendedCategoriesVal,
@@ -663,6 +774,8 @@ export default defineContentScript({
       hideEndScreenCards,
       hideCreatorElements,
       hideAISummary,
+      hideAIQuestions,
+      hideAISearch,
       homeFeedLimit,
       hideMixes,
       hideRecommendedCategories,

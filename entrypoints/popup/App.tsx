@@ -1,22 +1,86 @@
-import { useState, useEffect } from 'react';
-import { featureGroups, type FeatureToggle, type FeatureGroup, type NumericFeatureToggle, type FeatureSubgroup } from '@/utils/storage';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  featureGroups,
+  type FeatureGroup,
+  type FeatureSubgroup,
+  type FeatureToggle,
+  type NumericFeatureToggle,
+} from '@/utils/storage';
 import { Switch } from '@/components/ui/switch';
 import './App.css';
 
-type TabKey = 'home' | 'shorts' | 'ai' | 'global' | 'video' | 'settings';
+type TabKey = 'home' | 'shorts' | 'video' | 'ai' | 'global';
 
 interface Tab {
   key: TabKey;
   label: string;
+  icon: ReactNode;
 }
 
+const iconProps = {
+  viewBox: '0 0 20 20',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.7,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  className: 'tab-icon',
+  'aria-hidden': true,
+};
+
 const tabs: Tab[] = [
-  { key: 'home', label: 'Home' },
-  { key: 'shorts', label: 'Shorts' },
-  { key: 'ai', label: 'AI' },
-  { key: 'global', label: 'Global' },
-  { key: 'video', label: 'Video Page' },
-  { key: 'settings', label: 'Settings' },
+  {
+    key: 'home',
+    label: 'Home',
+    icon: (
+      <svg {...iconProps}>
+        <path d="M3.5 9.5 10 4l6.5 5.5" />
+        <path d="M5 8.5V16h3.5v-4h3v4H15V8.5" />
+      </svg>
+    ),
+  },
+  {
+    key: 'shorts',
+    label: 'Shorts',
+    icon: (
+      <svg {...iconProps}>
+        <rect x="6.5" y="2.5" width="7" height="15" rx="2" />
+        <path d="m9 7.5 3.5 2.5L9 12.5v-5Z" />
+      </svg>
+    ),
+  },
+  {
+    key: 'video',
+    label: 'Watch',
+    icon: (
+      <svg {...iconProps}>
+        <rect x="2.5" y="4" width="15" height="12" rx="3" />
+        <path d="m8.5 7.5 4.5 2.5-4.5 2.5v-5Z" />
+      </svg>
+    ),
+  },
+  {
+    key: 'ai',
+    label: 'AI',
+    icon: (
+      <svg {...iconProps}>
+        <path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6L10 2.5Z" />
+        <path d="m15.2 12.8.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" />
+      </svg>
+    ),
+  },
+  {
+    key: 'global',
+    label: 'General',
+    icon: (
+      <svg {...iconProps}>
+        <path d="M3 6h7M14.5 6H17M3 10h2.5M8.5 10H17M3 14h10M16.5 14H17" />
+        <circle cx="12.5" cy="6" r="1.5" />
+        <circle cx="7" cy="10" r="1.5" />
+        <circle cx="14.5" cy="14" r="1.5" />
+      </svg>
+    ),
+  },
 ];
 
 function Toggle({ feature }: { feature: FeatureToggle }) {
@@ -35,18 +99,29 @@ function Toggle({ feature }: { feature: FeatureToggle }) {
   }, [feature]);
 
   const toggle = async () => {
+    if (loading) return;
     const newVal = !enabled;
     setEnabled(newVal);
     await feature.storageItem.setValue(newVal);
   };
 
   return (
-    <div className="toggle-row">
-      <span className="toggle-label">{feature.label}</span>
+    <div
+      className="toggle-row"
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('button')) return;
+        void toggle();
+      }}
+    >
+      <div className="toggle-info">
+        <span className="toggle-label">{feature.label}</span>
+        {feature.description && <span className="toggle-description">{feature.description}</span>}
+      </div>
       <Switch
         checked={enabled}
-        onCheckedChange={toggle}
+        onCheckedChange={() => void toggle()}
         disabled={loading}
+        aria-label={feature.label}
       />
     </div>
   );
@@ -75,17 +150,21 @@ function NumericSelect({ feature }: { feature: NumericFeatureToggle }) {
 
   return (
     <div className="toggle-row">
-      <span className="toggle-label">{feature.label}</span>
+      <div className="toggle-info">
+        <span className="toggle-label">{feature.label}</span>
+        {feature.description && <span className="toggle-description">{feature.description}</span>}
+      </div>
       <select
-        className="native-select w-24"
+        className="native-select"
         value={value.toString()}
         disabled={loading}
+        aria-label={feature.label}
         onChange={(e) => handleChange(e.target.value)}
       >
         <option value="0">Unlimited</option>
         {feature.options.filter((o) => o > 0).map((opt) => (
           <option key={opt} value={opt.toString()}>
-            {opt}
+            {opt} items
           </option>
         ))}
       </select>
@@ -95,51 +174,35 @@ function NumericSelect({ feature }: { feature: NumericFeatureToggle }) {
 
 function Subgroup({ subgroup }: { subgroup: FeatureSubgroup }) {
   return (
-    <div className="subgroup">
-      <div className="subgroup-header">{subgroup.label}</div>
-      {subgroup.features.map((f) => (
-        <Toggle key={f.key} feature={f} />
-      ))}
-    </div>
+    <section className="subgroup">
+      <h2 className="subgroup-header">{subgroup.label}</h2>
+      <div className="feature-card">
+        {subgroup.features.map((f) => (
+          <Toggle key={f.key} feature={f} />
+        ))}
+      </div>
+    </section>
   );
 }
 
 function FeatureList({ group }: { group: FeatureGroup }) {
+  const hasFlatFeatures = group.features.length > 0 || (group.numericFeatures?.length ?? 0) > 0;
+
   return (
-    <div className="toggles">
-      {group.features.map((f) => (
-        <Toggle key={f.key} feature={f} />
-      ))}
-      {group.numericFeatures?.map((f) => (
-        <NumericSelect key={f.key} feature={f} />
-      ))}
+    <div className="feature-list">
+      {hasFlatFeatures && (
+        <div className="feature-card">
+          {group.features.map((f) => (
+            <Toggle key={f.key} feature={f} />
+          ))}
+          {group.numericFeatures?.map((f) => (
+            <NumericSelect key={f.key} feature={f} />
+          ))}
+        </div>
+      )}
       {group.subgroups?.map((sg) => (
         <Subgroup key={sg.label} subgroup={sg} />
       ))}
-    </div>
-  );
-}
-
-function SettingsTab() {
-  const [password, setPassword] = useState('');
-
-  return (
-    <div className="settings-panel">
-      <div className="settings-row">
-        <label className="settings-label" htmlFor="password">
-          Extension Password (Coming Soon)
-        </label>
-        <input
-          id="password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Enter password..."
-          className="settings-input"
-          disabled
-        />
-      </div>
-      <p className="settings-hint">Password protection feature coming in a future update.</p>
     </div>
   );
 }
@@ -149,6 +212,8 @@ function detectTabFromUrl(url: string): TabKey {
     const u = new URL(url);
     if (u.pathname.startsWith('/watch')) return 'video';
     if (u.pathname.startsWith('/shorts/')) return 'shorts';
+    if (u.pathname.startsWith('/feed/subscriptions')) return 'global';
+    if (/^\/(@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)/.test(u.pathname)) return 'global';
   } catch {}
   return 'home';
 }
@@ -158,42 +223,62 @@ function App() {
   const [tabResolved, setTabResolved] = useState(false);
 
   useEffect(() => {
-    browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
-      const url = tabs[0]?.url ?? '';
+    browser.tabs.query({ active: true, currentWindow: true }).then((activeTabs) => {
+      const url = activeTabs[0]?.url ?? '';
       if (url) setActiveTab(detectTabFromUrl(url));
       setTabResolved(true);
     });
   }, []);
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = tabs.findIndex((tab) => tab.key === activeTab);
+    let nextIndex = currentIndex;
+
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = tabs.length - 1;
+    else return;
+
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    setActiveTab(nextTab.key);
+    document.getElementById(`tab-${nextTab.key}`)?.focus();
+  };
 
   const activeGroup = featureGroups.find((g) => g.key === activeTab);
 
   return (
     <div className="popup">
       <header className="popup-header">
-        <img src="/eklipse.svg" alt="Eklipse" className="popup-icon" />
-        <h1>Eklipse</h1>
+        <img src="/eklipse.svg" alt="" className="popup-icon" />
+        <div className="popup-header-copy">
+          <h1>Eklipse</h1>
+          <span className="popup-subtitle">YouTube, minus the noise</span>
+        </div>
       </header>
 
-      <div className="tab-selector">
-        <select
-          className="native-select w-full"
-          value={activeTab}
-          onChange={(e) => setActiveTab(e.target.value as TabKey)}
-        >
-          {tabs.map((tab) => (
-            <option key={tab.key} value={tab.key}>
-              {tab.label}
-            </option>
-          ))}
-        </select>
+      <div className="tab-bar" role="tablist" aria-label="Settings sections" onKeyDown={handleTabKeyDown}>
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            id={`tab-${tab.key}`}
+            type="button"
+            role="tab"
+            className="tab-button"
+            aria-selected={activeTab === tab.key}
+            aria-controls="settings-panel"
+            tabIndex={activeTab === tab.key ? 0 : -1}
+            onClick={() => setActiveTab(tab.key)}
+          >
+            {tab.icon}
+            <span>{tab.label}</span>
+          </button>
+        ))}
       </div>
 
-      <div className="tab-content">
-        {!tabResolved ? null : activeTab === 'settings' ? (
-          <SettingsTab />
-        ) : activeGroup ? (
-          <FeatureList group={activeGroup} />
-        ) : null}
+      <div id="settings-panel" className="tab-content" role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
+        {!tabResolved ? null : activeGroup ? <FeatureList group={activeGroup} /> : null}
       </div>
     </div>
   );

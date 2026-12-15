@@ -82,6 +82,14 @@ export const hideAISummary = storage.defineItem<boolean>('sync:hideAISummary', {
   fallback: false,
 });
 
+export const hideAIQuestions = storage.defineItem<boolean>('sync:hideAIQuestions', {
+  fallback: false,
+});
+
+export const hideAISearch = storage.defineItem<boolean>('sync:hideAISearch', {
+  fallback: false,
+});
+
 export const homeFeedLimit = storage.defineItem<number>('sync:homeFeedLimit', {
   fallback: 0,
 });
@@ -101,12 +109,14 @@ export const hideMembersOnly = storage.defineItem<boolean>('sync:hideMembersOnly
 export interface FeatureToggle {
   key: string;
   label: string;
+  description?: string;
   storageItem: typeof hideHomeFeed;
 }
 
 export interface NumericFeatureToggle {
   key: string;
   label: string;
+  description?: string;
   storageItem: typeof homeFeedLimit;
   options: number[];
 }
@@ -129,42 +139,44 @@ export const featureGroups: FeatureGroup[] = [
     key: 'home',
     label: 'Home',
     features: [
-      { key: 'hideHomeFeed', label: 'Hide Home Feed', storageItem: hideHomeFeed },
-      { key: 'disableThumbnailAutoplay', label: 'Disable Thumbnail Autoplay', storageItem: disableThumbnailAutoplay },
-      { key: 'hideMixes', label: 'Hide Mixes', storageItem: hideMixes },
-      { key: 'hideRecommendedCategories', label: 'Hide Recommended Categories', storageItem: hideRecommendedCategories },
-      { key: 'hideMembersOnly', label: 'Hide Members-Only Videos', storageItem: hideMembersOnly },
+      { key: 'hideHomeFeed', label: 'Hide Home Feed', description: 'Remove the algorithmic feed from the homepage', storageItem: hideHomeFeed },
+      { key: 'hideRecommendedCategories', label: 'Hide Recommended Categories', description: 'Hide topic shelves, filter chips, and other non-video sections', storageItem: hideRecommendedCategories },
+      { key: 'hideMixes', label: 'Hide Mixes', description: 'Hide auto-generated mixes and radio playlists', storageItem: hideMixes },
+      { key: 'hideMembersOnly', label: 'Hide Members-Only Videos', description: 'Hide videos with a Members-only badge across feeds', storageItem: hideMembersOnly },
     ],
     numericFeatures: [
-      { key: 'homeFeedLimit', label: 'Home Feed Limit', storageItem: homeFeedLimit, options: [0, 8, 12, 16, 24] },
+      { key: 'homeFeedLimit', label: 'Home Feed Limit', description: 'Cap how many recommendations are shown on the home feed', storageItem: homeFeedLimit, options: [0, 8, 12, 16, 24] },
     ],
   },
   {
     key: 'shorts',
     label: 'Shorts',
     features: [
-      { key: 'disableShorts', label: 'Disable Shorts', storageItem: disableShorts },
-      { key: 'playShortsInNativePlayer', label: 'Play Shorts in Native Player', storageItem: playShortsInNativePlayer },
+      { key: 'disableShorts', label: 'Disable Shorts', description: 'Remove Shorts everywhere and redirect Shorts URLs', storageItem: disableShorts },
+      { key: 'playShortsInNativePlayer', label: 'Play Shorts in Native Player', description: 'Open Shorts in the standard video player instead', storageItem: playShortsInNativePlayer },
     ],
   },
   {
     key: 'global',
-    label: 'Global',
+    label: 'General',
     features: [
-      { key: 'redirectChannelToVideos', label: 'Redirect Channel Home to Videos', storageItem: redirectChannelToVideos },
-      { key: 'removeSubscriptions', label: 'Remove Subscriptions', storageItem: removeSubscriptions },
+      { key: 'disableThumbnailAutoplay', label: 'Disable Thumbnail Autoplay', description: 'Stop video previews when hovering thumbnails', storageItem: disableThumbnailAutoplay },
+      { key: 'redirectChannelToVideos', label: 'Redirect Channel Home to Videos', description: 'Open a channel\'s Videos tab by default', storageItem: redirectChannelToVideos },
+      { key: 'removeSubscriptions', label: 'Remove Subscriptions', description: 'Hide the Subscriptions sidebar entry and redirect its feed', storageItem: removeSubscriptions },
     ],
   },
   {
     key: 'ai',
     label: 'AI',
     features: [
-      { key: 'hideAISummary', label: 'Hide AI Summary', storageItem: hideAISummary },
+      { key: 'hideAISummary', label: 'Hide AI Summary', description: 'Hide AI-generated summaries on videos and search', storageItem: hideAISummary },
+      { key: 'hideAIQuestions', label: 'Hide AI Questions / Ask', description: 'Hide the Ask button, questions section, and AI panel', storageItem: hideAIQuestions },
+      { key: 'hideAISearch', label: 'Hide AI Search / Ask YouTube', description: 'Hide AI Mode / Ask YouTube in search', storageItem: hideAISearch },
     ],
   },
   {
     key: 'video',
-    label: 'Video Page',
+    label: 'Watch',
     features: [],
     subgroups: [
       {
@@ -200,5 +212,3 @@ export const featureGroups: FeatureGroup[] = [
   },
 ];
 
-// Keep flat features array for backward compatibility
-export const features: FeatureToggle[] = featureGroups.flatMap((g) => g.features);
